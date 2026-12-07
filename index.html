@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>征服王 - SEIFUKU-OH Ver.3</title>
+<style>
+* { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background: #0b1120;
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 12px;
+  }
+  header {
+    width: 100%;
+    max-width: 1060px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 10px 16px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    letter-spacing: 0.04em;
+    color: #fbbf24;
+  }
+  .turn-badge {
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-weight: bold;
+    font-size: 0.9rem;
+  }
+  .turn-player { background: #1d4ed8; color: #eff6ff; }
+  .turn-ai { background: #b91c1c; color: #fef2f2; }
+  .btn {
+    background: #334155;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 7px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: #475569; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-primary { background: #2563eb; border-color: #3b82f6; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-attack {
+    background: linear-gradient(135deg, #dc2626, #991b1b);
+    border-color: #f87171;
+    color: #fff;
+    font-size: 0.95rem;
+    padding: 9px 14px;
+  }
+  .btn-attack:hover:not(:disabled) { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+  .btn-warn { background: #b45309; border-color: #f59e0b; }
+  .btn-warn:hover:not(:disabled) { background: #92400e; }
+
+  .main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    max-width: 1060px;
+    width: 100%;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .board-wrap {
+    background: #1e293b;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(8, 66px);
+    grid-template-rows: repeat(8, 66px);
+    gap: 4px;
+    background: #090d16;
+    padding: 6px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+  }
+  @media (max-width: 660px) {
+    .board {
+      grid-template-columns: repeat(8, 42px);
+      grid-template-rows: repeat(8, 42px);
+      gap: 3px;
+    }
+  }
+  .cell {
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+    border: 1px solid #293548;
+    transition: transform 0.08s, box-shadow 0.12s;
+  }
+  .t-mountain { cursor: not-allowed; border-color: #64748b; }
+  .t-river    { border-color: #0284c7; }
+  .t-forest   { border-color: #15803d; }
+  .t-plain    { border-color: #1e293b; }
+
+  .terrain-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .move-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(37, 99, 235, 0.34);
+    box-shadow: inset 0 0 0 2px #60a5fa, inset 0 0 12px rgba(96, 165, 250, 0.7);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .attack-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(220, 38, 38, 0.32);
+    box-shadow: inset 0 0 0 2px #f87171, inset 0 0 12px rgba(248, 113, 113, 0.75);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .target-overlay {
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 3px #facc15, 0 0 10px rgba(250, 204, 21, 0.85);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .selected-overlay {
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 3px #fbbf24, 0 0 10px rgba(251, 191, 36, 0.7);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .move-cost-tag {
+    position: absolute;
+    bottom: 2px;
+    right: 3px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #eff6ff;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #3b82f6;
+    padding: 0 4px;
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .piece {
+    width: 78%;
+    height: 78%;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.65);
+  }
+  .piece.player {
+    background: linear-gradient(145deg, #2563eb, #1e3a8a);
+    border: 2px solid #93c5fd;
+  }
+  .piece.ai {
+    background: linear-gradient(145deg, #dc2626, #7f1d1d);
+    border: 2px solid #fca5a5;
+  }
+  .piece-icon { font-size: 1.15rem; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
+  .piece-hp { font-size: 0.62rem; opacity: 0.96; margin-top: 1px; text-shadow: 0 1px 2px #000; }
+  .facing-arrow {
+    position: absolute;
+    font-size: 0.76rem;
+    font-weight: 900;
+    color: #fde047;
+    text-shadow: 0 0 4px #000, 0 0 2px #000;
+    pointer-events: none;
+  }
+  .dir-up { top: -7px; left: 50%; transform: translateX(-50%); }
+  .dir-down { bottom: -8px; left: 50%; transform: translateX(-50%); }
+  .dir-left { left: -6px; top: 50%; transform: translateY(-50%); }
+  .dir-right { right: -6px; top: 50%; transform: translateY(-50%); }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f172a;
+    padding: 4px 9px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+  }
+  .legend-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid #475569;
+  }
+
+  .sidebar {
+    flex: 1;
+    min-width: 300px;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .panel h2 {
+    margin: 0 0 8px 0;
+    font-size: 0.95rem;
+    color: #93c5fd;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 4px;
+  }
+  .unit-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  .move-meter {
+    display: inline-block;
+    background: #1d4ed8;
+    color: #fff;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+  }
+  .action-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .dir-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 54px);
+    grid-template-rows: repeat(3, 38px);
+    gap: 4px;
+    justify-content: center;
+    margin: 6px 0 8px 0;
+  }
+  .dir-btn {
+    background: #334155;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .dir-btn:hover:not(:disabled) { background: #2563eb; border-color: #60a5fa; }
+  .dir-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .battle-box {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.83rem;
+    line-height: 1.5;
+  }
+  .log {
+    max-height: 150px;
+    overflow-y: auto;
+    font-size: 0.79rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+  }
+  .log div { margin-bottom: 4px; border-bottom: 1px dashed #1e293b; padding-bottom: 2px; }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 12px;
+    max-width: 560px;
+    width: 100%;
+    padding: 18px 20px;
+    max-height: 88vh;
+    overflow-y: auto;
+    line-height: 1.6;
+    font-size: 0.88rem;
+  }
+  .modal h2 { margin-top: 0; color: #fbbf24; font-size: 1.15rem; }
+  .modal h3 { margin: 12px 0 4px 0; color: #93c5fd; font-size: 0.96rem; }
+  .modal ul { margin: 4px 0 8px 18px; padding: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ 征服王 - SEIFUKU-OH Ver.3</h1>
+  <div id="turnBadge" class="turn-badge turn-player">青軍（あなた）のターン</div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-warn" onclick="toggleHelp(true)">📖 遊び方</button>
+    <button class="btn" onclick="resetGame()">🔄 マップ再生成＆リセット</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+    <div class="legend-bar" id="legendBar"></div>
+  </div>
+
+  <div class="sidebar">
+    <div class="panel">
+      <h2>コマンド・移動・攻撃</h2>
+      <div id="unitInfo" class="unit-card">自軍（青）の駒をクリックして選択してください。</div>
+
+      <div class="action-row">
+        <button class="btn btn-attack" id="btnAttack" style="flex:1;" onclick="executeSelectedAttack()" disabled>⚔️ 攻撃する</button>
+        <button class="btn btn-primary" id="btnEndUnit" style="flex:1;" onclick="finishUnitAction()" disabled>✅ この駒を確定</button>
+      </div>
+
+      <div style="text-align:center; font-size:0.8rem; color:#cbd5e1;">行動終了時の「向き」を指定（▲▼◀▶）</div>
+      <div class="dir-pad">
+        <div></div>
+        <button class="dir-btn" id="btnUp" onclick="setFacing('up')" disabled>▲</button>
+        <div></div>
+        <button class="dir-btn" id="btnLeft" onclick="setFacing('left')" disabled>◀</button>
+        <div style="display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#94a3b8;">向き</div>
+        <button class="dir-btn" id="btnRight" onclick="setFacing('right')" disabled>▶</button>
+        <div></div>
+        <button class="dir-btn" id="btnDown" onclick="setFacing('down')" disabled>▼</button>
+        <div></div>
+      </div>
+
+      <button class="btn" style="width:100%;" onclick="endPlayerTurn()">⏭️ 全員の行動を終えてターン終了</button>
+    </div>
+
+    <div class="panel">
+      <h2>直近の戦闘ダイス結果</h2>
+      <div id="battleBox" class="battle-box">まだ戦闘は発生していません。</div>
+    </div>
+
+    <div class="panel">
+      <h2>戦況ログ</h2>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+</div>
+
+<div id="helpModal" class="modal-backdrop" onclick="if(event.target===this)toggleHelp(false)">
+  <div class="modal">
+    <h2>📖 『征服王』の遊び方ガイド</h2>
+    <p>敵の背後や側面に回り込み、サイコロ（2d6）の合計値で相手の「王（👑）」を倒す戦略ボードゲームです。</p>
+
+    <h3>1. 1ターンの流れ（青軍）</h3>
+    <ul>
+      <li><b>① 駒を選ぶ：</b> 未行動の青軍の駒をクリックします。右パネルに<b>「残り移動力（マス数）」</b>が表示され、移動できるマスが青く光ります（各マスの右下に消費移動力が表示されます）。</li>
+      <li><b>② 移動する：</b> 青く光ったマスをクリックすると移動します（移動力が残っていれば追加移動もできます）。</li>
+      <li><b>③ 攻撃する：</b> 敵に隣接している状態で、赤く光った敵をクリックしてターゲットを選び、<b>「⚔️ 攻撃する」ボタン</b>を押すとサイコロバトルが発動します（1ターン1回）。</li>
+      <li><b>④ 向きを決めて確定：</b> 最後に <b>▲▼◀▶</b> で駒の向きを決め、<b>「✅ この駒を確定」</b>を押します。全駒が行動すると自動で敵ターンになります。</li>
+    </ul>
+
+    <h3>2. 向きによる攻撃ボーナス</h3>
+    <ul>
+      <li><b>🛡️ 正面（FRONT）：</b> ボーナス <b>+0</b>（真っ向勝負）</li>
+      <li><b>⚡ 側面（FLANK）：</b> 攻撃ダイス合計に <b>+3</b></li>
+      <li><b>💥 背面（BACKSTAB）：</b> 背後からの奇襲で攻撃ダイス合計に <b>+6</b>！</li>
+    </ul>
+
+    <h3>3. ランダム地形効果</h3>
+    <ul>
+      <li><b>⛰️ 岩山：</b> どの駒も通れない障害物です。</li>
+      <li><b>🌊 川：</b> 進入に<b>移動力を2消費</b>し、川にいる駒は足場が悪く<b>防御力 -2</b> になります。</li>
+      <li><b>🌲 森：</b> 進入に<b>移動力を2消費</b>しますが、遮蔽物により<b>防御力 +1</b> になります。</li>
+      <li><b>🌱 平地：</b> 移動力1・防御補正0の標準地形です。</li>
+    </ul>
+
+    <div style="text-align:right; margin-top:12px;">
+      <button class="btn btn-primary" onclick="toggleHelp(false)">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SIZE = 8;
+const DIRS = {
+  up:    { dr: -1, dc: 0, arrow: '▲', cls: 'dir-up',    opp: 'down'  },
+  down:  { dr:  1, dc: 0, arrow: '▼', cls: 'dir-down',  opp: 'up'    },
+  left:  { dr:  0, dc:-1, arrow: '◀', cls: 'dir-left',  opp: 'right' },
+  right: { dr:  0, dc: 1, arrow: '▶', cls: 'dir-right', opp: 'left'  },
+};
+
+const TERRAIN_SVGS = {
+  plain: `
+    <svg class="terrain-svg" viewBox="0 0 64 64" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="gPlain" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#22362a"/>
+          <stop offset="100%" stop-color="#18281f"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" fill="url(#gPlain)"/>
+      <path d="M12 46 L14 41 L16 46 M44 20 L46 15 L48 20 M26 26 L28 22 L30 26 M48 50 L50 45 L52 50" stroke="#365942" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    </svg>`,
+  forest: `
+    <svg class="terrain-svg" viewBox="0 0 64 64" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="gForest" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#164229"/>
+          <stop offset="100%" stop-color="#0d2b1a"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" fill="url(#gForest)"/>
+      <!-- Back trees -->
+      <polygon points="18,10 8,30 28,30" fill="#15803d"/>
+      <polygon points="18,18 6,38 30,38" fill="#166534"/>
+      <rect x="16" y="38" width="4" height="6" fill="#451a03"/>
+      <polygon points="46,12 36,32 56,32" fill="#15803d"/>
+      <polygon points="46,20 34,40 58,40" fill="#166534"/>
+      <rect x="44" y="40" width="4" height="6" fill="#451a03"/>
+      <!-- Front center tree -->
+      <polygon points="32,20 20,42 44,42" fill="#22c55e"/>
+      <polygon points="32,30 17,52 47,52" fill="#16a34a"/>
+      <rect x="29.5" y="52" width="5" height="7" fill="#713f12"/>
+    </svg>`,
+  river: `
+    <svg class="terrain-svg" viewBox="0 0 64 64" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="gRiver" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0369a1"/>
+          <stop offset="50%" stop-color="#0284c7"/>
+          <stop offset="100%" stop-color="#075985"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" fill="url(#gRiver)"/>
+      <!-- River banks -->
+      <path d="M0 0 L64 0 L64 6 Q32 9 0 5 Z" fill="#1e3a2f" opacity="0.75"/>
+      <path d="M0 64 L64 64 L64 58 Q32 55 0 59 Z" fill="#1e3a2f" opacity="0.75"/>
+      <!-- Water ripples -->
+      <path d="M8 20 Q16 16 24 20 T40 20 T56 20" stroke="#7dd3fc" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.8"/>
+      <path d="M4 34 Q14 30 24 34 T44 34 T60 34" stroke="#bae6fd" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.9"/>
+      <path d="M10 47 Q20 43 30 47 T50 47" stroke="#38bdf8" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.75"/>
+    </svg>`,
+  mountain: `
+    <svg class="terrain-svg" viewBox="0 0 64 64" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="gMtnBg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1e293b"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <linearGradient id="gRockL" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#94a3b8"/>
+          <stop offset="100%" stop-color="#475569"/>
+        </linearGradient>
+        <linearGradient id="gRockR" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#475569"/>
+          <stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" fill="url(#gMtnBg)"/>
+      <!-- Back smaller peak -->
+      <polygon points="46,16 28,54 62,54" fill="#334155"/>
+      <polygon points="46,16 40,29 45,27 49,30 53,27" fill="#cbd5e1"/>
+      <!-- Main peak -->
+      <polygon points="26,10 4,56 26,56" fill="url(#gRockL)"/>
+      <polygon points="26,10 26,56 50,56" fill="url(#gRockR)"/>
+      <!-- Snow cap -->
+      <polygon points="26,10 17,28 22,25 26,30 30,25 35,28" fill="#f8fafc"/>
+      <!-- Ridge line -->
+      <polyline points="26,10 24,32 27,56" stroke="#1e293b" stroke-width="1.5" fill="none"/>
+    </svg>`
+};
+
+const TERRAINS = {
+  plain:    { name: '平地', cost: 1, defMod: 0,  cls: 't-plain' },
+  forest:   { name: '森',   cost: 2, defMod: 1,  cls: 't-forest' },
+  river:    { name: '川',   cost: 2, defMod: -2, cls: 't-river' },
+  mountain: { name: '山',   cost: 99, defMod: 0, cls: 't-mountain' },
+};
+
+const UNIT_TYPES = {
+  king:     { name: '王',       icon: '👑', move: 3, atk: 2, def: 3, maxHp: 7 },
+  cavalry:  { name: '騎兵',     icon: '🐎', move: 5, atk: 3, def: 1, maxHp: 4 },
+  guard:    { name: '重装歩兵', icon: '⚔️', move: 3, atk: 2, def: 4, maxHp: 5 },
+  footman:  { name: '軽歩兵',   icon: '🗡️', move: 4, atk: 2, def: 2, maxHp: 4 },
+};
+
+let state = {};
+
+function renderLegend() {
+  const bar = document.getElementById('legendBar');
+  const items = [
+    { key: 'plain',    label: '平地 (移動1 / 防+0)' },
+    { key: 'forest',   label: '森 (移動2 / 防+1)' },
+    { key: 'river',    label: '川 (移動2 / 防-2)' },
+    { key: 'mountain', label: '岩山 (通行不可)' },
+  ];
+  bar.innerHTML = items.map(it => `
+    <div class="legend-item">
+      <div class="legend-thumb" style="position:relative;">${TERRAIN_SVGS[it.key]}</div>
+      <span>${it.label}</span>
+    </div>
+  `).join('');
+}
+
+function toggleHelp(show) {
+  document.getElementById('helpModal').classList.toggle('open', show);
+}
+
+function generateRandomMap(units) {
+  const occupied = new Set(units.map(u => `${u.r},${u.c}`));
+  while (true) {
+    const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill('plain'));
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (occupied.has(`${r},${c}`)) continue;
+        const rnd = Math.random();
+        if (rnd < 0.13) grid[r][c] = 'mountain';
+        else if (rnd < 0.28) grid[r][c] = 'river';
+        else if (rnd < 0.44) grid[r][c] = 'forest';
+      }
+    }
+    let start = null;
+    let passableCount = 0;
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (grid[r][c] !== 'mountain') {
+          passableCount++;
+          if (!start) start = [r, c];
+        }
+      }
+    }
+    if (!start) continue;
+    const vis = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+    const q = [start];
+    vis[start[0]][start[1]] = true;
+    let reached = 0;
+    while (q.length) {
+      const [r, c] = q.shift();
+      reached++;
+      for (const d of Object.values(DIRS)) {
+        const nr = r + d.dr, nc = c + d.dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && !vis[nr][nc] && grid[nr][nc] !== 'mountain') {
+          vis[nr][nc] = true;
+          q.push([nr, nc]);
+        }
+      }
+    }
+    if (reached === passableCount) return grid;
+  }
+}
+
+function createInitialUnits() {
+  return [
+    { id: 'p1', side: 'player', type: 'footman', r: 6, c: 1, facing: 'up', hp: 4, acted: false },
+    { id: 'p2', side: 'player', type: 'cavalry', r: 6, c: 2, facing: 'up', hp: 4, acted: false },
+    { id: 'p3', side: 'player', type: 'king',    r: 7, c: 3, facing: 'up', hp: 7, acted: false },
+    { id: 'p4', side: 'player', type: 'guard',   r: 6, c: 4, facing: 'up', hp: 5, acted: false },
+    { id: 'p5', side: 'player', type: 'cavalry', r: 6, c: 6, facing: 'up', hp: 4, acted: false },
+    { id: 'a1', side: 'ai',     type: 'cavalry', r: 1, c: 1, facing: 'down', hp: 4, acted: false },
+    { id: 'a2', side: 'ai',     type: 'guard',   r: 1, c: 3, facing: 'down', hp: 5, acted: false },
+    { id: 'a3', side: 'ai',     type: 'king',    r: 0, c: 4, facing: 'down', hp: 7, acted: false },
+    { id: 'a4', side: 'ai',     type: 'footman', r: 1, c: 5, facing: 'down', hp: 4, acted: false },
+    { id: 'a5', side: 'ai',     type: 'cavalry', r: 1, c: 6, facing: 'down', hp: 4, acted: false },
+  ];
+}
+
+function resetGame() {
+  const units = createInitialUnits();
+  const terrain = generateRandomMap(units);
+  state = {
+    turn: 'player',
+    units,
+    terrain,
+    selectedId: null,
+    remainingMove: 0,
+    attacked: false,
+    movableMap: new Map(),
+    attackableIds: [],
+    selectedTargetId: null,
+  };
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('battleBox').innerHTML = 'まだ戦闘は発生していません。';
+  addLog('新戦局開始！ランダム地形が生成されました。');
+  render();
+}
+
+function addLog(msg) {
+  const log = document.getElementById('log');
+  const el = document.createElement('div');
+  el.textContent = msg;
+  log.prepend(el);
+}
+
+function getUnitAt(r, c) {
+  return state.units.find(u => u.r === r && u.c === c);
+}
+
+function getSelectedUnit() {
+  return state.units.find(u => u.id === state.selectedId) || null;
+}
+
+function computeMovableMap(unit, moveBudget) {
+  const dist = Array.from({ length: SIZE }, () => Array(SIZE).fill(Infinity));
+  dist[unit.r][unit.c] = 0;
+  const visited = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+  while (true) {
+    let best = null;
+    let bestD = Infinity;
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (!visited[r][c] && dist[r][c] < bestD) {
+          bestD = dist[r][c];
+          best = [r, c];
+        }
+      }
+    }
+    if (!best) break;
+    const [r, c] = best;
+    visited[r][c] = true;
+    for (const d of Object.values(DIRS)) {
+      const nr = r + d.dr, nc = c + d.dc;
+      if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+      if (getUnitAt(nr, nc)) continue;
+      const tKey = state.terrain[nr][nc];
+      if (tKey === 'mountain') continue;
+      const stepCost = TERRAINS[tKey].cost;
+      const nd = dist[r][c] + stepCost;
+      if (nd <= moveBudget && nd < dist[nr][nc]) {
+        dist[nr][nc] = nd;
+      }
+    }
+  }
+  const map = new Map();
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if ((r !== unit.r || c !== unit.c) && dist[r][c] <= moveBudget) {
+        map.set(`${r},${c}`, dist[r][c]);
+      }
+    }
+  }
+  return map;
+}
+
+function computeAttackableIds(unit) {
+  const ids = [];
+  for (const d of Object.values(DIRS)) {
+    const nr = unit.r + d.dr, nc = unit.c + d.dc;
+    if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+    const target = getUnitAt(nr, nc);
+    if (target && target.side !== unit.side) {
+      ids.push(target.id);
+    }
+  }
+  return ids;
+}
+
+function getAttackDirectionRelation(attacker, defender) {
+  const dr = attacker.r - defender.r;
+  const dc = attacker.c - defender.c;
+  let relDir = null;
+  if (dr === -1 && dc === 0) relDir = 'up';
+  else if (dr === 1 && dc === 0) relDir = 'down';
+  else if (dr === 0 && dc === -1) relDir = 'left';
+  else if (dr === 0 && dc === 1) relDir = 'right';
+
+  const defFacing = defender.facing;
+  if (relDir === defFacing) return { label: '🛡️ 正面', bonus: 0 };
+  if (relDir === DIRS[defFacing].opp) return { label: '💥 背面', bonus: 6 };
+  return { label: '⚡ 側面', bonus: 3 };
+}
+
+function roll2d6() {
+  const d1 = Math.floor(Math.random() * 6) + 1;
+  const d2 = Math.floor(Math.random() * 6) + 1;
+  return { d1, d2, sum: d1 + d2 };
+}
+
+function performAttack(attacker, defender) {
+  const atkSpec = UNIT_TYPES[attacker.type];
+  const defSpec = UNIT_TYPES[defender.type];
+  const rel = getAttackDirectionRelation(attacker, defender);
+  const defTerrain = TERRAINS[state.terrain[defender.r][defender.c]];
+
+  const atkRoll = roll2d6();
+  const defRoll = roll2d6();
+
+  const atkTotal = atkRoll.sum + atkSpec.atk + rel.bonus;
+  const defTotal = defRoll.sum + defSpec.def + defTerrain.defMod;
+  const diff = atkTotal - defTotal;
+  const dmg = diff >= 0 ? Math.max(1, Math.floor(diff / 2) + 1) : 0;
+
+  defender.hp = Math.max(0, defender.hp - dmg);
+
+  const sideName = attacker.side === 'player' ? '青軍' : '赤軍';
+  const tModStr = defTerrain.defMod >= 0 ? `+${defTerrain.defMod}` : `${defTerrain.defMod}`;
+  const box = document.getElementById('battleBox');
+  box.innerHTML = `
+    <div><b>${sideName} ${atkSpec.name}</b> → <b>${defSpec.name}</b>（${rel.label} / 地形:${defTerrain.name}）</div>
+    <div>攻撃側: 🎲[${atkRoll.d1}+${atkRoll.d2}=${atkRoll.sum}] + 攻${atkSpec.atk} + 向き${rel.bonus} = <b>${atkTotal}</b></div>
+    <div>防御側: 🎲[${defRoll.d1}+${defRoll.d2}=${defRoll.sum}] + 防${defSpec.def} + 地形(${tModStr}) = <b>${defTotal}</b></div>
+    <div style="margin-top:4px;color:${dmg > 0 ? '#fca5a5' : '#93c5fd'};font-weight:bold;">
+      ${dmg > 0 ? `${dmg} ダメージ！（残HP: ${defender.hp}）` : '防御成功！ダメージ0'}
+    </div>
+  `;
+  addLog(`${sideName}の${atkSpec.name}が${rel.label}から攻撃 → ${dmg}ダメ（残HP ${defender.hp}）`);
+
+  if (defender.hp <= 0) {
+    state.units = state.units.filter(u => u.id !== defender.id);
+    addLog(`★ ${defSpec.name}が撃破された！`);
+    if (defender.type === 'king') {
+      state.turn = 'over';
+      const winner = attacker.side === 'player' ? '🏆 青軍（あなた）の勝利！' : '💀 赤軍（AI）の勝利…';
+      addLog(`決着！${winner}`);
+      setTimeout(() => alert(winner), 80);
+    }
+  }
+}
+
+function refreshSelectionPaths() {
+  const u = getSelectedUnit();
+  if (!u) return;
+  state.movableMap = computeMovableMap(u, state.remainingMove);
+  state.attackableIds = state.attacked ? [] : computeAttackableIds(u);
+  if (!state.attackableIds.includes(state.selectedTargetId)) {
+    state.selectedTargetId = state.attackableIds[0] || null;
+  }
+}
+
+function selectUnit(unit) {
+  if (state.turn !== 'player') return;
+  if (unit.side !== 'player' || unit.acted) return;
+  state.selectedId = unit.id;
+  state.remainingMove = UNIT_TYPES[unit.type].move;
+  state.attacked = false;
+  state.selectedTargetId = null;
+  refreshSelectionPaths();
+  render();
+}
+
+function executeSelectedAttack() {
+  if (state.turn !== 'player') return;
+  const u = getSelectedUnit();
+  if (!u || state.attacked || !state.selectedTargetId) return;
+  const target = state.units.find(x => x.id === state.selectedTargetId);
+  if (!target) return;
+
+  const dr = target.r - u.r;
+  const dc = target.c - u.c;
+  if (dr === -1) u.facing = 'up';
+  else if (dr === 1) u.facing = 'down';
+  else if (dc === -1) u.facing = 'left';
+  else if (dc === 1) u.facing = 'right';
+
+  performAttack(u, target);
+  state.attacked = true;
+  state.remainingMove = 0;
+  refreshSelectionPaths();
+  render();
+}
+
+function setFacing(dir) {
+  const u = getSelectedUnit();
+  if (!u || state.turn !== 'player') return;
+  u.facing = dir;
+  render();
+}
+
+function finishUnitAction() {
+  const u = getSelectedUnit();
+  if (!u) return;
+  u.acted = true;
+  state.selectedId = null;
+  state.remainingMove = 0;
+  state.movableMap = new Map();
+  state.attackableIds = [];
+  state.selectedTargetId = null;
+  if (state.units.filter(x => x.side === 'player' && !x.acted).length === 0) {
+    endPlayerTurn();
+  } else {
+    render();
+  }
+}
+
+function endPlayerTurn() {
+  if (state.turn !== 'player') return;
+  state.selectedId = null;
+  state.remainingMove = 0;
+  state.movableMap = new Map();
+  state.attackableIds = [];
+  state.selectedTargetId = null;
+  state.turn = 'ai';
+  render();
+  setTimeout(runAITurn, 500);
+}
+
+function runAITurn() {
+  if (state.turn !== 'ai') return;
+  const aiUnits = state.units.filter(u => u.side === 'ai');
+
+  for (const u of aiUnits) {
+    if (state.turn === 'over') return;
+    const targets = state.units.filter(x => x.side === 'player');
+    if (!targets.length) break;
+
+    let bestTarget = targets[0];
+    let bestScore = Infinity;
+    for (const t of targets) {
+      const dist = Math.abs(u.r - t.r) + Math.abs(u.c - t.c) - (t.type === 'king' ? 1.5 : 0);
+      if (dist < bestScore) { bestScore = dist; bestTarget = t; }
+    }
+
+    const alreadyAdj = Math.abs(u.r - bestTarget.r) + Math.abs(u.c - bestTarget.c) === 1;
+    if (!alreadyAdj) {
+      const mMap = computeMovableMap(u, UNIT_TYPES[u.type].move);
+      let bestCell = null;
+      let bestDist = Math.abs(u.r - bestTarget.r) + Math.abs(u.c - bestTarget.c);
+      for (const [key] of mMap.entries()) {
+        const [r, c] = key.split(',').map(Number);
+        const d = Math.abs(r - bestTarget.r) + Math.abs(c - bestTarget.c);
+        if (d < bestDist) { bestDist = d; bestCell = [r, c]; }
+      }
+      if (bestCell) {
+        u.r = bestCell[0];
+        u.c = bestCell[1];
+      }
+    }
+
+    const dr = bestTarget.r - u.r;
+    const dc = bestTarget.c - u.c;
+    if (Math.abs(dr) >= Math.abs(dc)) {
+      u.facing = dr < 0 ? 'up' : 'down';
+    } else {
+      u.facing = dc < 0 ? 'left' : 'right';
+    }
+
+    const adjEnemies = state.units.filter(x => x.side === 'player' && (Math.abs(u.r - x.r) + Math.abs(u.c - x.c) === 1));
+    if (adjEnemies.length) {
+      adjEnemies.sort((a, b) => (a.type === 'king' ? -1 : 1));
+      performAttack(u, adjEnemies[0]);
+      if (state.turn === 'over') { render(); return; }
+    }
+  }
+
+  state.turn = 'player';
+  state.units.forEach(u => { u.acted = false; });
+  addLog('--- 青軍（あなた）のターン ---');
+  render();
+}
+
+function onCellClick(r, c) {
+  if (state.turn !== 'player') return;
+  const u = getSelectedUnit();
+  const clickedUnit = getUnitAt(r, c);
+
+  if (u && !state.attacked && clickedUnit && clickedUnit.side === 'ai' && state.attackableIds.includes(clickedUnit.id)) {
+    state.selectedTargetId = clickedUnit.id;
+    render();
+    return;
+  }
+
+  const key = `${r},${c}`;
+  if (u && state.movableMap.has(key)) {
+    const cost = state.movableMap.get(key);
+    u.r = r;
+    u.c = c;
+    state.remainingMove = Math.max(0, state.remainingMove - cost);
+    refreshSelectionPaths();
+    render();
+    return;
+  }
+
+  if (clickedUnit && clickedUnit.side === 'player' && !clickedUnit.acted) {
+    if (u && (state.remainingMove < UNIT_TYPES[u.type].move || state.attacked)) {
+      addLog('行動中の駒は「✅ この駒を確定」を押してから次の駒を選んでください。');
+      return;
+    }
+    selectUnit(clickedUnit);
+  }
+}
+
+function render() {
+  const badge = document.getElementById('turnBadge');
+  if (state.turn === 'player') {
+    badge.textContent = '青軍（あなた）のターン';
+    badge.className = 'turn-badge turn-player';
+  } else if (state.turn === 'ai') {
+    badge.textContent = '赤軍（AI）のターン…';
+    badge.className = 'turn-badge turn-ai';
+  } else {
+    badge.textContent = 'ゲーム終了';
+    badge.className = 'turn-badge turn-player';
+  }
+
+  const u = getSelectedUnit();
+  const hasSel = Boolean(u) && state.turn === 'player';
+  ['btnUp','btnDown','btnLeft','btnRight','btnEndUnit'].forEach(id => {
+    document.getElementById(id).disabled = !hasSel;
+  });
+
+  const canAttack = hasSel && !state.attacked && Boolean(state.selectedTargetId);
+  const btnAtk = document.getElementById('btnAttack');
+  btnAtk.disabled = !canAttack;
+
+  const info = document.getElementById('unitInfo');
+  if (!hasSel) {
+    btnAtk.textContent = '⚔️ 攻撃する';
+    info.innerHTML = state.turn === 'player'
+      ? '自軍（青）の未行動の駒をクリックして選択してください。'
+      : 'AI（赤軍）が思考・行動中です…';
+  } else {
+    const spec = UNIT_TYPES[u.type];
+    const tInfo = TERRAINS[state.terrain[u.r][u.c]];
+    const tModStr = tInfo.defMod >= 0 ? `+${tInfo.defMod}` : `${tInfo.defMod}`;
+    let targetStr = '隣接する敵なし';
+    if (canAttack) {
+      const tgt = state.units.find(x => x.id === state.selectedTargetId);
+      const rel = getAttackDirectionRelation(u, tgt);
+      targetStr = `対象: <b>${UNIT_TYPES[tgt.type].name}</b>（${rel.label} ボーナス+${rel.bonus}）`;
+      btnAtk.textContent = `⚔️ ${UNIT_TYPES[tgt.type].name}に攻撃！`;
+    } else {
+      btnAtk.textContent = '⚔️ 攻撃する（敵に隣接で有効）';
+    }
+
+    info.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <b>${spec.icon} ${spec.name}（HP ${u.hp}/${spec.maxHp}）</b>
+        <span class="move-meter">残り移動力: ${state.remainingMove} / ${spec.move} マス</span>
+      </div>
+      <div>基本攻 <b>${spec.atk}</b> ／ 基本防 <b>${spec.def}</b>（現在地: ${tInfo.name} 防御${tModStr}）</div>
+      <div style="color:#fca5a5;margin-top:2px;">${targetStr}</div>
+    `;
+  }
+
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const tKey = state.terrain[r][c];
+      const tSpec = TERRAINS[tKey];
+      const cell = document.createElement('div');
+      cell.className = `cell ${tSpec.cls}`;
+      cell.innerHTML = TERRAIN_SVGS[tKey];
+
+      const key = `${r},${c}`;
+      if (state.movableMap.has(key)) {
+        const ov = document.createElement('div');
+        ov.className = 'move-overlay';
+        cell.appendChild(ov);
+
+        const mc = document.createElement('div');
+        mc.className = 'move-cost-tag';
+        mc.textContent = `-${state.movableMap.get(key)}`;
+        cell.appendChild(mc);
+      }
+
+      const unit = getUnitAt(r, c);
+      if (unit) {
+        if (state.attackableIds.includes(unit.id)) {
+          const aov = document.createElement('div');
+          aov.className = 'attack-overlay';
+          cell.appendChild(aov);
+        }
+        if (state.selectedTargetId === unit.id) {
+          const tov = document.createElement('div');
+          tov.className = 'target-overlay';
+          cell.appendChild(tov);
+        }
+        if (u && u.id === unit.id) {
+          const sov = document.createElement('div');
+          sov.className = 'selected-overlay';
+          cell.appendChild(sov);
+        }
+
+        const p = document.createElement('div');
+        p.className = `piece ${unit.side}`;
+        if (unit.acted) p.style.opacity = '0.5';
+
+        const spec = UNIT_TYPES[unit.type];
+        p.innerHTML = `<div class="piece-icon">${spec.icon}</div><div class="piece-hp">♥${unit.hp}</div>`;
+
+        const arrow = document.createElement('div');
+        arrow.className = `facing-arrow ${DIRS[unit.facing].cls}`;
+        arrow.textContent = DIRS[unit.facing].arrow;
+        p.appendChild(arrow);
+
+        cell.appendChild(p);
+      }
+
+      cell.addEventListener('click', () => onCellClick(r, c));
+      board.appendChild(cell);
+    }
+  }
+}
+
+renderLegend();
+resetGame();
+</script>
+</body>
+</html>
